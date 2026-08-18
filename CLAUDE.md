@@ -13,7 +13,8 @@ There is no test project.
 
 Layout inside `src/StundenlohnBerechner`:
 
-- `Program.cs`: the `[STAThread]` entry point. It enables visual styles and runs `Main`.
+- `Program.cs`: the `[STAThread]` entry point. It enables visual styles, runs `Main` and shows a
+  message box if that throws.
 - `Main.cs`: the whole logic. `ButtonCalculateClick` does the calculation,
   `LoadTitleAndDescription` writes the window title, `InitializeLanguageManager` and
   `LoadLanguagesToCombo` set up the language handling, `ComboBoxLanguageSelectedIndexChanged` and
@@ -120,8 +121,7 @@ Do not silently "clean up" these, they are existing behaviour:
   added to one language file has to be added to the other one too, otherwise a label goes empty.
 - **`SetCurrentLanguage` throws for a missing language.** `LanguageManager` also throws from its own
   constructor when the `languages` folder is missing or holds a non XML file. Both happen while
-  `Main` is being constructed and nothing catches them, so the application dies with the raw .NET
-  exception dialog instead of a readable message.
+  `Main` is being constructed, which is why `Program.Main` wraps `Application.Run` in a try block.
 - **The currency sign is hardcoded.** `ButtonCalculateClick` appends `" €"` regardless of the
   selected language, and the result text box has no label. The application is a German salary tool,
   that is accepted.
@@ -129,10 +129,12 @@ Do not silently "clean up" these, they are existing behaviour:
   `textBoxErgebnis` until the button is pressed again. Known, unchanged.
 - **`Setup/StundenlohnBerechner-Setup.exe` is tracked although `.gitignore` contains `*.exe`.** It
   needs `git add -f`. The installer grows the repository by its own size on every release.
-- **The `.iss` is UTF-8 without BOM** and contains one non ASCII byte, the `ä` of
-  `Hämmer Electronics`, encoded as Windows-1252. Inno Setup 6 only reads a script as UTF-8 if a BOM
-  is present, otherwise it falls back to the system code page. That works on a Windows-1252 machine
-  and breaks as soon as an editor rewrites the file as UTF-8 without BOM.
+- **The `.iss` is UTF-8 with BOM.** Inno Setup 6 only reads a script as UTF-8 if a BOM is present,
+  otherwise it falls back to the system code page and turns `Hämmer Electronics` into
+  `HÃ¤mmer Electronics` in the installer metadata. Keep the BOM and keep CRLF.
+- **`ISCC.exe` warns about `PrivilegesRequired`.** The directive is absent and therefore defaults to
+  `admin`, while the quick launch icon writes to `{userappdata}`. That icon is limited to
+  `OnlyBelowVersion: 0,6.1`, so it never applies on a supported Windows. The warning is accepted.
 - **The publish is framework dependent.** `build-setup-files.bat` publishes without `--self-contained`,
   so the target machine needs a matching .NET Desktop runtime. A publish is self contained when its
   `runtimeconfig.json` has `includedFrameworks` instead of `frameworks`.
@@ -143,6 +145,10 @@ Do not silently "clean up" these, they are existing behaviour:
 - **`.gitattributes` sets `* text=auto`** and every rule of the Visual Studio template below it is
   commented out. Any binary file added later needs its own rule, otherwise git decides by heuristic
   whether to normalize its line endings.
+- **The startup error dialog cannot be localized.** `Program.Main` catches everything around
+  `Application.Run` and shows a message box with an English title, because the most likely failure
+  is exactly that the language files could not be loaded. Do not route that title through
+  `GetWord`.
 
 ## Releasing
 
