@@ -135,9 +135,11 @@ Do not silently "clean up" these, they are existing behaviour:
 - **`ISCC.exe` warns about `PrivilegesRequired`.** The directive is absent and therefore defaults to
   `admin`, while the quick launch icon writes to `{userappdata}`. That icon is limited to
   `OnlyBelowVersion: 0,6.1`, so it never applies on a supported Windows. The warning is accepted.
-- **The publish is framework dependent.** `build-setup-files.bat` publishes without `--self-contained`,
-  so the target machine needs a matching .NET Desktop runtime. A publish is self contained when its
-  `runtimeconfig.json` has `includedFrameworks` instead of `frameworks`.
+- **The publish is self contained.** `build-setup-files.bat` publishes with
+  `-r win-x64 --self-contained true`, so the installer carries the .NET runtime and the target
+  machine needs nothing preinstalled. The price is roughly 35 MB of installer instead of 2 MB. A
+  publish is self contained when its `runtimeconfig.json` has `includedFrameworks` instead of
+  `frameworks`.
 - **AppVeyor badge without CI in the repository.** `README.md` links an AppVeyor build that is
   configured outside of this repository. There is no pipeline file here.
 - **`src/StundenlohnBerechner.sln.DotSettings`** is tracked and holds nothing but a ReSharper user
