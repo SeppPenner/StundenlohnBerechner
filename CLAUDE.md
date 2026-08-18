@@ -61,7 +61,7 @@ so a `Minimum` of `0` would introduce a division by zero.
 dotnet build src/StundenlohnBerechner.sln -c Release
 ```
 
-- Single target framework `net9.0-windows`, `RuntimeIdentifiers` `win-x64`, no multi-targeting.
+- Single target framework `net10.0-windows`, `RuntimeIdentifiers` `win-x64`, no multi-targeting.
 - All build properties live directly in `StundenlohnBerechner.csproj`. There is **no**
   `Directory.Build.props` in this repository.
 - `TreatWarningsAsErrors` is enabled, so every warning breaks the build, NuGet warnings (`NU****`)
