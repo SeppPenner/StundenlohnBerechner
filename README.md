@@ -14,6 +14,13 @@ salary and the number of weekly working hours.
 [![Patreon](https://img.shields.io/badge/Patreon-F96854?logo=patreon&logoColor=white)](https://patreon.com/SeppPennerOpenSourceDevelopment)
 [![PayPal](https://img.shields.io/badge/PayPal-00457C?logo=paypal&logoColor=white)](https://paypal.me/th070795)
 
+Download
+--------
+
+The self contained installer is attached to the
+[latest release](https://github.com/SeppPenner/StundenlohnBerechner/releases/latest). It carries
+the .NET runtime, so the target machine does not need one installed.
+
 Change history
 --------------
 

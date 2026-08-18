@@ -34,9 +34,14 @@ Repository root: `README.md` (the only user documentation, badges plus a link to
 `Changelog.md`, `License.txt` (MIT), `.gitattributes`, `.gitignore` and `Setup/`. There is no
 `Updating.md`, no `HowToUse.md`, no screenshots and no `.github` folder.
 
-`Setup/` holds `StundenlohnBerechner-Setup.iss` (Inno Setup 6 script), `build-setup-files.bat`
-(cleans, publishes, deletes the `*.pdb`) and the built `StundenlohnBerechner-Setup.exe`, which is
-tracked.
+`Setup/` holds `StundenlohnBerechner-Setup.iss` (Inno Setup 6 script) and `build-setup-files.bat`
+(cleans, publishes, deletes the `*.pdb`). The built `StundenlohnBerechner-Setup.exe` lands there too
+but is ignored by git, it is shipped as an asset of the GitHub release.
+
+`build-setup-files.bat` runs with `ECHO off` from its first line, works relative to `%~dp0` instead
+of the current directory, and prints paths relative to `src`. Keep it that way, the output should not
+carry the local directory layout. `dotnet publish` runs with `--nologo -v quiet` for the same reason,
+which is why there is an explicit `ERRORLEVEL` check behind it.
 
 ## The calculation
 
@@ -127,14 +132,17 @@ Do not silently "clean up" these, they are existing behaviour:
   that is accepted.
 - **The result is not cleared when an input changes.** After a calculation the old number stays in
   `textBoxErgebnis` until the button is pressed again. Known, unchanged.
-- **`Setup/StundenlohnBerechner-Setup.exe` is tracked although `.gitignore` contains `*.exe`.** It
-  needs `git add -f`. The installer grows the repository by its own size on every release.
+- **The installer is not tracked.** `Setup/StundenlohnBerechner-Setup.exe` is covered by the `*.exe`
+  rule in `.gitignore` and belongs to the GitHub release of its tag, not into a commit. Never
+  `git add -f` it back. Up to and including 1.0.8 the installer was committed, so those blobs stay
+  in the history and cannot be removed without rewriting it.
 - **The `.iss` is UTF-8 with BOM.** Inno Setup 6 only reads a script as UTF-8 if a BOM is present,
   otherwise it falls back to the system code page and turns `Hämmer Electronics` into
   `HÃ¤mmer Electronics` in the installer metadata. Keep the BOM and keep CRLF.
-- **`ISCC.exe` warns about `PrivilegesRequired`.** The directive is absent and therefore defaults to
-  `admin`, while the quick launch icon writes to `{userappdata}`. That icon is limited to
-  `OnlyBelowVersion: 0,6.1`, so it never applies on a supported Windows. The warning is accepted.
+- **`ISCC.exe` compiles without a warning, keep it that way.** The quick launch icon that used to
+  write into `{userappdata}` is gone, which is what silenced the `PrivilegesRequired` warning: the
+  directive is absent and therefore defaults to `admin`, and per-user areas do not mix with that.
+  Anything new under `{userappdata}` or `{userdesktop}` brings the warning back.
 - **The publish is self contained.** `build-setup-files.bat` publishes with
   `-r win-x64 --self-contained true`, so the installer carries the .NET runtime and the target
   machine needs nothing preinstalled. The price is roughly 35 MB of installer instead of 2 MB. A
@@ -162,14 +170,33 @@ Do not silently "clean up" these, they are existing behaviour:
 4. Commit that.
 5. Tag the commit with the plain version number, no `v` prefix (`1.0.8`, `1.0.7`, ...). The existing
    tags are lightweight tags, create new ones the same way.
-6. **Only now** build the installer: run `Setup/build-setup-files.bat`, then compile
+6. Push the commits and the tag.
+7. **Only now** build the installer: run `Setup/build-setup-files.bat`, then compile
    `Setup/StundenlohnBerechner-Setup.iss` with `ISCC.exe`. The order matters, GitVersion burns the
    version of the current commit into the executable, so building before the tag ships a prerelease
-   version to the user.
-7. `git add -f Setup/StundenlohnBerechner-Setup.exe` and commit it.
-8. Push the commits and the tag.
+   version to the user. The compile has to stay warning-free.
+8. Create the GitHub release for that tag and attach `Setup/StundenlohnBerechner-Setup.exe` to it as
+   an asset. The installer is never committed.
 
 The version in the `Changelog.md` has four parts (`1.0.8.0`), the tag has three (`1.0.8`).
+
+There is no `gh` on this machine, so the release goes through the REST API. The token comes from the
+credential manager that `git push` already uses, never from a file and never into the output:
+
+```powershell
+$cred = "protocol=https`nhost=github.com`n`n" | git credential fill
+$tok = ($cred | Select-String '^password=').ToString().Split('=',2)[1]
+$h = @{ Authorization = "Bearer $tok"; 'X-GitHub-Api-Version' = '2022-11-28' }
+$body = @{ tag_name = '1.0.8'; name = '1.0.8'; body = 'Short description.' } | ConvertTo-Json
+$rel = Invoke-RestMethod -Method Post -Headers $h -ContentType 'application/json' -Body $body `
+    -Uri 'https://api.github.com/repos/SeppPenner/StundenlohnBerechner/releases'
+Invoke-RestMethod -Method Post -Headers $h -ContentType 'application/octet-stream' `
+    -InFile 'Setup/StundenlohnBerechner-Setup.exe' `
+    -Uri "https://uploads.github.com/repos/SeppPenner/StundenlohnBerechner/releases/$($rel.id)/assets?name=StundenlohnBerechner-Setup.exe"
+```
+
+Afterwards check that the asset is reachable without a token and that its size matches the local
+file, otherwise the release has no download.
 
 ## Git
 
